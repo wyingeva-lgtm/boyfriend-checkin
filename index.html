@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6D3B47" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="專屬打卡" />
+  <title>專屬積分與獎勵券 · 男朋友打卡 App</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- 頂部固定導覽列 -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">💌</div>
+          <div class="brand-text">
+            <h1>專屬積分與獎勵券</h1>
+            <p class="subtitle">平日遠距 × 週末 Staycation <span class="sync-dot" id="syncBadge" title="儲存狀態">本機</span></p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="role-switch" role="group" aria-label="角色切換">
+            <button type="button" class="role-btn active" id="roleBfBtn" data-role="bf">
+              <span>🐻 男友</span>
+            </button>
+            <button type="button" class="role-btn" id="roleGfBtn" data-role="gf">
+              <span>🎀 女友</span>
+              <span class="pending-dot hidden" id="gfPendingDot"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="gf-banner hidden" id="gfBanner">
+        <span>✨ 女友審核管理模式：可審核打卡、核銷獎勵券與管理清單</span>
+      </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="app-main" id="mainContent" aria-live="polite"></main>
+
+    <!-- 底部 4 分頁導覽列 -->
+    <nav class="bottom-nav" aria-label="主導覽">
+      <button type="button" class="nav-item active" data-tab="checkin">
+        <span class="nav-icon">✨</span>
+        <span class="nav-label">打卡</span>
+        <span class="nav-badge hidden" id="navCheckinBadge"></span>
+      </button>
+      <button type="button" class="nav-item" data-tab="vouchers">
+        <span class="nav-icon">🎟️</span>
+        <span class="nav-label">獎勵券</span>
+        <span class="nav-badge hidden" id="navVoucherBadge"></span>
+      </button>
+      <button type="button" class="nav-item" data-tab="records">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">紀錄查核</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="manage">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">管理</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 動畫特效層 -->
+  <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+
+  <!-- 彈窗容器 -->
+  <div class="modal-backdrop hidden" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet" id="modalSheet"></div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div class="toast-stack" id="toastStack" aria-live="assertive"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
