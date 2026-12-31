@@ -134,8 +134,10 @@ function updateChrome() {
 
   const syncBadge = document.getElementById('syncBadge');
   if (syncBadge) {
-    syncBadge.textContent = store.backendAvailable ? '已同步' : '本機';
-    syncBadge.classList.toggle('synced', store.backendAvailable);
+    syncBadge.textContent = store.syncModeLabel;
+    syncBadge.classList.toggle('synced', store.cloudConnected || store.backendAvailable);
+    syncBadge.style.cursor = store.cloudConfig.url ? 'pointer' : 'default';
+    syncBadge.title = store.cloudConfig.url ? '點我從 Google 試算表同步最新資料' : '儲存狀態';
   }
 
   document.getElementById('roleBfBtn')?.classList.toggle('active', ui.role === 'bf');
@@ -665,6 +667,32 @@ function renderManageTab(state) {
   const isGf = ui.role === 'gf';
   return `
     <div class="tab-view">
+      <!-- Google Sheets Cloud Sync -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">☁️ Google 試算表即時連動</h2>
+          <span class="card-badge ${store.cloudConnected ? 'mint' : ''}">
+            ${store.cloudConnected ? '已連線雲端 ✅' : store.cloudConfig.url ? '待連線' : '未設定'}
+          </span>
+        </div>
+        <p class="setting-desc" style="margin:0 0 10px;">
+          貼上你的 Google Apps Script 網頁應用程式網址，男友與女友的手機就會即時同步打卡、照片與試算表對帳！
+        </p>
+        <div class="form-group">
+          <label class="form-label" for="cloudUrlInput">Apps Script 網頁應用程式網址</label>
+          <input id="cloudUrlInput" class="form-input" type="url" value="${esc(store.cloudConfig.url)}" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="cloudSecretInput">情侶專屬密鑰（選填，需與 Code.gs 一致）</label>
+          <input id="cloudSecretInput" class="form-input" type="password" value="${esc(store.cloudConfig.secret)}" placeholder="若 Code.gs 留空則不用填" />
+        </div>
+        ${store.lastSyncError ? `<p class="setting-desc" style="color:var(--danger);margin:0 0 8px;">⚠️ ${esc(store.lastSyncError)}</p>` : ''}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm" data-action="save-cloud">☁️ 儲存並同步</button>
+          <button type="button" class="btn btn-soft btn-sm" data-action="pull-cloud" ${store.cloudConfig.url ? '' : 'disabled'}>🔄 拉取最新資料</button>
+        </div>
+      </section>
+
       <!-- Rules & Security -->
       <section class="card">
         <div class="card-header">
@@ -1080,6 +1108,18 @@ function bindEvents() {
     });
   });
 
+  // Tap top sync badge to pull latest from Google Sheets
+  document.getElementById('syncBadge')?.addEventListener('click', async () => {
+    if (!store.cloudConfig.url) return;
+    try {
+      await store.pullFromCloud();
+      showToast('已同步最新雲端資料 ☁️✨');
+      render();
+    } catch (err) {
+      showToast(err.message || '雲端同步失敗');
+    }
+  });
+
   // Close modal on backdrop click
   document.getElementById('modalBackdrop').addEventListener('click', (e) => {
     if (e.target.id === 'modalBackdrop') closeModal();
@@ -1195,6 +1235,37 @@ function bindEvents() {
         status: ui.auditStatus
       });
       showToast('已複製試算表格式！可直接貼上到 Excel / Google Sheets 📋');
+      return;
+    }
+
+    if (action === 'save-cloud') {
+      const url = document.getElementById('cloudUrlInput')?.value || '';
+      const secret = document.getElementById('cloudSecretInput')?.value || '';
+      try {
+        await store.setCloudConfig({ url, secret });
+        if (url.trim()) {
+          launchCelebration('sparkle', el);
+          showToast('已成功連線至 Google 試算表並完成同步 ☁️✅');
+        } else {
+          showToast('已清除雲端設定，切回本機儲存模式');
+        }
+        render();
+      } catch (err) {
+        showToast(err.message || '雲端連線失敗，請檢查網址與權限');
+        render();
+      }
+      return;
+    }
+
+    if (action === 'pull-cloud') {
+      try {
+        await store.pullFromCloud();
+        showToast('已從 Google 試算表拉取最新資料 🔄✨');
+        render();
+      } catch (err) {
+        showToast(err.message || '同步失敗');
+        render();
+      }
       return;
     }
 

@@ -4,6 +4,28 @@ const DB_NAME = 'bf_checkin_db';
 const STORE_NAME = 'app_state';
 const STATE_KEY = 'singleton';
 const LS_META_KEY = 'bf_checkin_meta_v1';
+const LS_CLOUD_KEY = 'bf_checkin_cloud_v1';
+
+function loadCloudConfig() {
+  try {
+    const raw = localStorage.getItem(LS_CLOUD_KEY);
+    if (!raw) return { url: '', secret: '' };
+    const parsed = JSON.parse(raw);
+    return {
+      url: String(parsed.url || '').trim(),
+      secret: String(parsed.secret || '').trim()
+    };
+  } catch {
+    return { url: '', secret: '' };
+  }
+}
+
+function saveCloudConfig(cfg) {
+  localStorage.setItem(LS_CLOUD_KEY, JSON.stringify({
+    url: String(cfg.url || '').trim(),
+    secret: String(cfg.secret || '').trim()
+  }));
+}
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -61,6 +83,10 @@ export class CheckinStore {
   constructor() {
     this.state = createInitialState();
     this.backendAvailable = false;
+    this.cloudConfig = loadCloudConfig();
+    this.cloudConnected = false;
+    this.syncing = false;
+    this.lastSyncError = '';
     this.listeners = new Set();
   }
 
@@ -75,13 +101,33 @@ export class CheckinStore {
     }
   }
 
+  get syncModeLabel() {
+    if (this.syncing) return '同步中...';
+    if (this.cloudConfig.url && this.cloudConnected) return '☁️ 雲端同步';
+    if (this.cloudConfig.url && !this.cloudConnected) return '☁️ 待連線';
+    if (this.backendAvailable) return '已同步';
+    return '本機';
+  }
+
   async init() {
     const localState = await idbGet();
     if (localState) {
       this.state = this.normalizeState(localState);
     }
 
-    // Probe optional local Python backend only on localhost / private LAN (skip on GitHub Pages)
+    // 1. If Google Sheets Apps Script URL is configured, pull from cloud first
+    if (this.cloudConfig.url) {
+      try {
+        await this.pullFromCloud();
+      } catch (err) {
+        this.lastSyncError = err.message || '雲端連線失敗';
+      }
+      await idbSet(this.state);
+      this.notify();
+      return;
+    }
+
+    // 2. Otherwise probe optional local Python backend on localhost / LAN
     const host = window.location.hostname;
     const isLocalHost =
       host === 'localhost' ||
@@ -118,6 +164,100 @@ export class CheckinStore {
     this.notify();
   }
 
+  async setCloudConfig({ url, secret }) {
+    this.cloudConfig = {
+      url: String(url || '').trim(),
+      secret: String(secret || '').trim()
+    };
+    saveCloudConfig(this.cloudConfig);
+    this.cloudConnected = false;
+    this.lastSyncError = '';
+
+    if (!this.cloudConfig.url) {
+      this.notify();
+      return { ok: true, mode: 'local' };
+    }
+
+    const res = await this.pullFromCloud({ pushIfRemoteEmpty: true });
+    return res;
+  }
+
+  async pullFromCloud({ pushIfRemoteEmpty = false } = {}) {
+    if (!this.cloudConfig.url) {
+      throw new Error('尚未設定 Google Apps Script 網址');
+    }
+    this.syncing = true;
+    this.notify();
+    try {
+      const sep = this.cloudConfig.url.includes('?') ? '&' : '?';
+      const secretParam = this.cloudConfig.secret
+        ? `&secret=${encodeURIComponent(this.cloudConfig.secret)}`
+        : '';
+      const resp = await fetch(`${this.cloudConfig.url}${sep}action=getState${secretParam}`, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      if (!resp.ok) throw new Error(`連線失敗（HTTP ${resp.status}）`);
+      const data = await resp.json();
+      if (!data.ok) throw new Error(data.error || '雲端讀取失敗');
+
+      this.cloudConnected = true;
+      this.lastSyncError = '';
+
+      const remote = this.normalizeState(data.state || {});
+      const remoteHasData = remote.checkins.length > 0 || remote.ownedVouchers.length > 0;
+      const localHasData = this.state.checkins.length > 0 || this.state.ownedVouchers.length > 0;
+
+      if (pushIfRemoteEmpty && !remoteHasData && localHasData) {
+        await this.pushToCloud('init-upload');
+      } else {
+        this.state = remote;
+        await idbSet(this.state);
+      }
+      return { ok: true, state: this.state };
+    } catch (err) {
+      this.cloudConnected = false;
+      this.lastSyncError = err.message || '無法連線至 Google 試算表';
+      throw err;
+    } finally {
+      this.syncing = false;
+      this.notify();
+    }
+  }
+
+  async pushToCloud(actor = 'app') {
+    if (!this.cloudConfig.url) return;
+    this.syncing = true;
+    this.notify();
+    try {
+      // Use text/plain to avoid CORS preflight with Google Apps Script Web Apps
+      const resp = await fetch(this.cloudConfig.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'syncState',
+          secret: this.cloudConfig.secret || '',
+          actor,
+          state: this.state
+        })
+      });
+      if (!resp.ok) throw new Error(`同步寫入失敗（HTTP ${resp.status}）`);
+      const data = await resp.json();
+      if (!data.ok) throw new Error(data.error || '寫入雲端失敗');
+      this.cloudConnected = true;
+      this.lastSyncError = '';
+      if (data.dataVersion) this.state.dataVersion = data.dataVersion;
+      if (data.updatedAt) this.state.updatedAt = data.updatedAt;
+      await idbSet(this.state);
+    } catch (err) {
+      this.lastSyncError = err.message || '同步失敗';
+      throw err;
+    } finally {
+      this.syncing = false;
+      this.notify();
+    }
+  }
+
   normalizeState(raw) {
     const base = createInitialState();
     return {
@@ -131,11 +271,13 @@ export class CheckinStore {
     };
   }
 
-  async persist() {
+  async persist(actor = 'app') {
     this.state.updatedAt = new Date().toISOString();
     await idbSet(this.state);
     this.notify();
-    if (this.backendAvailable) {
+    if (this.cloudConfig.url) {
+      this.pushToCloud(actor).catch(() => {});
+    } else if (this.backendAvailable) {
       this.pushToBackend().catch(() => {});
     }
   }

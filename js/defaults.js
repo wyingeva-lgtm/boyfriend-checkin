@@ -12,7 +12,7 @@ export const DEFAULT_TASKS = [
     name: '主動來電 / 視像陪伴',
     points: 25,
     emoji: '📞',
-    condition: '主動打電話或視像聊 15 分鐘以上（專心聊天、不邊滑手機）',
+    condition: '平日主動打電話或視像陪伴聊天 15 分鐘以上（專心聊天、不邊滑手機）',
     category: '平日遠距任務',
     hint: '可附通話時長截圖或小感想'
   },
@@ -20,8 +20,8 @@ export const DEFAULT_TASKS = [
     id: 'task_love',
     name: '說愛你',
     points: 10,
-    emoji: '💗',
-    condition: '主動說一聲「我愛你」（語音、電話或面對面更佳）',
+    emoji: '💌',
+    condition: '主動向女友說「我愛你」與表達心意（語音、電話或面對面更佳）',
     category: '平日遠距任務',
     hint: '記錄一下今天怎麼說的吧'
   },
@@ -30,16 +30,16 @@ export const DEFAULT_TASKS = [
     name: '每日生活分享',
     points: 15,
     emoji: '📸',
-    condition: '傳一張當天吃到的好東西或遇到的趣事照片',
+    condition: '分享當天吃到的好東西、日常照片或生活趣事',
     category: '平日遠距任務',
     hint: '強烈建議附上今天拍的照片！'
   },
   {
     id: 'task_gym',
-    name: '運動打卡 / 自律',
+    name: '運動打卡',
     points: 20,
-    emoji: '🏋️',
-    condition: '各自去 Gym 或做運動後互傳打卡照',
+    emoji: '💪',
+    condition: '完成健身或運動並互傳打卡照記錄',
     category: '平日遠距任務',
     hint: '上傳運動後自拍或健身紀錄照'
   },
@@ -48,7 +48,7 @@ export const DEFAULT_TASKS = [
     name: '週末外出提案',
     points: 30,
     emoji: '🗺️',
-    condition: '週四前主動找出這週 Staycation 附近值得一去的地方（如景點、打卡位、好去處或特色小店）',
+    condition: '週四前提案週末 Staycation 附近值得一去的地方（景點、打卡位、好去處或特色小店）',
     category: '平日遠距任務',
     hint: '可貼上 Google Maps / IG / 小紅書連結與推薦理由'
   }
@@ -56,56 +56,57 @@ export const DEFAULT_TASKS = [
 
 export const DEFAULT_VOUCHERS = [
   {
-    id: 'voucher_delivery',
+    id: 'v_delivery',
     name: '單次外賣代領券',
     cost: 40,
-    emoji: '🛍️',
-    description: '由女友負責到房門口取外賣一次'
+    emoji: '🛵',
+    description: '週末 Staycation 期間由女友幫忙到房門領取外賣一次'
   },
   {
-    id: 'voucher_massage',
-    name: '肩頸 / 背部按摩 15 分鐘券',
+    id: 'v_massage',
+    name: '肩頸按摩券',
     cost: 60,
     emoji: '💆',
-    description: '洗完澡在床上放鬆時兌換'
+    description: '洗完澡在床上放鬆時兌換，專屬肩頸放鬆按摩 15 分鐘'
   },
   {
-    id: 'voucher_music',
-    name: '專心聽歌免打擾券',
+    id: 'v_music',
+    name: '專心聽歌免打擾券（15分鐘）',
     cost: 80,
     emoji: '🎧',
-    description: '戴上耳機專心聽歌 15 分鐘，期間不打擾'
+    description: '戴上耳機專心聽歌 15 分鐘，期間完全免打擾'
   },
   {
-    id: 'voucher_movie',
-    name: '今晚電影 / 動漫話事權券',
+    id: 'v_movie',
+    name: '電影話事權券',
     cost: 80,
     emoji: '🎬',
-    description: '今晚在酒店看什麼，完全由他決定'
+    description: '週末 Staycation 在酒店睇戲／動漫由男友全權決定片單一次'
   },
   {
-    id: 'voucher_drink',
-    name: '指定飲料 / 零食請客券',
+    id: 'v_snack',
+    name: '零食請客券',
     cost: 100,
     emoji: '🧋',
-    description: '在附近便利店或飲品店任選一杯飲品 / 零食'
+    description: '在附近便利店或飲品店任選一杯飲品或零食由女友請客一次'
   },
   {
-    id: 'voucher_hug',
-    name: '免計較一次 / 撒嬌免死金牌',
+    id: 'v_spoiled',
+    name: '免計較撒嬌金牌',
     cost: 120,
-    emoji: '🛡️',
-    description: '小事鬥嘴時使用，女友立刻消氣並給一個擁抱'
+    emoji: '👑',
+    description: '小事鬥嘴時無條件使用，女友立刻消氣並給一個擁抱'
   }
 ];
 
 export function createInitialState() {
   return {
-    version: 1,
+    version: 2,
+    dataVersion: 1,
     updatedAt: new Date().toISOString(),
     points: 0,
     totalEarned: 0,
-    wishlistVoucherId: 'voucher_massage',
+    wishlistVoucherId: 'v_delivery',
     settings: {
       requireApproval: true,
       gfPin: '',
